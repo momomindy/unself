@@ -6,7 +6,7 @@ import { ApiError, AuthExpiredError, patchEvent, VersionConflictError, type Even
 import { describeApiError, diffEditableFields, validateDraft } from '../lib/validate'
 import { fromZonedInput, toZonedInput } from '../lib/time'
 
-const props = defineProps<{ event: CalendarEvent }>()
+const props = defineProps<{ event: CalendarEvent; extended?: boolean }>()
 const emit = defineEmits<{
   saved: [event: CalendarEvent]
   conflict: [payload: { latest: CalendarEvent; actorName: string | null; fields: string[]; patch: EventPatch; draft: Draft }]
@@ -27,9 +27,12 @@ function toInput(ms: number): string {
   return toZonedInput(ms, props.event.timezone)
 }
 function fromInput(s: string): number {
-  return fromZonedInput(s, props.event.timezone)
+  return fromZonedInput(s, timezone.value)
 }
 
+const timezone = ref(props.event.timezone)
+const allDay = ref(props.event.allDay)
+const rrule = ref(props.event.rrule ?? '')
 const title = ref(props.event.title)
 const description = ref(props.event.description ?? '')
 const location = ref(props.event.location ?? '')
@@ -54,6 +57,9 @@ onBeforeUnmount(() => {
 
 // 回流只覆盖字段，不清 saved；绿字统一由 flashSaved 的 2 秒定时器熄灭
 watch(() => props.event, (e) => {
+  timezone.value = e.timezone
+  allDay.value = e.allDay
+  rrule.value = e.rrule ?? ''
   title.value = e.title
   description.value = e.description ?? ''
   location.value = e.location ?? ''
@@ -88,6 +94,7 @@ async function onSave(): Promise<void> {
     endAt: draft.endAt,
     status: draft.status,
     version: props.event.version,
+    ...(props.extended ? { timezone: timezone.value, allDay: allDay.value, rrule: rrule.value.trim() || null } : {}),
   }
 
   saving.value = true
@@ -148,6 +155,11 @@ async function onSave(): Promise<void> {
         <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
       </select>
     </label>
+    <template v-if="extended">
+      <label class="field">时区 <input v-model="timezone" /></label>
+      <label><input v-model="allDay" type="checkbox" /> 全天（开始与结束均为当地零点）</label>
+      <label class="field">重复规则 <input v-model="rrule" /></label>
+    </template>
     <p v-if="error" class="msg err">{{ error }}</p>
     <p v-if="saved" class="msg ok">已保存</p>
     <div class="actions">

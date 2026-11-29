@@ -20,12 +20,12 @@ function excludeDevShimFromBuild(): Plugin {
 export default defineConfig({
   plugins: [vue(), excludeDevShimFromBuild()],
   server: {
-    port: 5175,
+    port: 5176,
     strictPort: true,
-    // 联调：模块 worker 跑在 8787，页面同源请求 /api 由 vite 转发，省掉 CORS 与写死域名
+    // 联调：模块 worker 跑在 8788，页面同源请求 /api 由 vite 转发，省掉 CORS 与写死域名
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
-      '/feed/': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+      '/api': { target: 'http://127.0.0.1:8788', changeOrigin: false },
+      '/feed/': { target: 'http://127.0.0.1:8788', changeOrigin: false },
     },
   },
   build: {

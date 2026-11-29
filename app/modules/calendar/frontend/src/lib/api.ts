@@ -64,6 +64,9 @@ export interface EventPatch {
   location?: string | null
   startAt?: number
   endAt?: number
+  allDay?: boolean
+  timezone?: string
+  rrule?: string | null
   status?: EventStatus
   version: number
 }
@@ -218,4 +221,36 @@ export async function fetchChanges(since: number): Promise<ChangesResult> {
   if (res.status === 401) throw new AuthExpiredError()
   if (!res.ok) throw new ApiError('拉取变更失败', res.status)
   return (await res.json()) as ChangesResult
+}
+
+export interface NewEvent {
+  title: string
+  location: string | null
+  startAt: number
+  endAt: number
+  allDay: boolean
+  timezone: string
+  rrule: string | null
+}
+
+export async function createEvent(draft: NewEvent): Promise<CalendarEvent> {
+  const res = await fetch(`${API_BASE}/api/events`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(draft),
+  })
+  if (res.status === 401) throw new AuthExpiredError()
+  if (!res.ok) throw new ApiError('创建日程失败，请检查输入。', res.status)
+  return ((await res.json()) as { event: CalendarEvent }).event
+}
+
+export async function removeEvent(event: CalendarEvent): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/events/${encodeURIComponent(event.id)}`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ baseVersion: event.version }),
+  })
+  if (res.status === 401) throw new AuthExpiredError()
+  if (res.status === 409) throw new ApiError('日程已被修改，请重新打开详情后再删除。', 409)
+  if (!res.ok) throw new ApiError('删除日程失败。', res.status)
 }

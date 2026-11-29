@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup lang="ts">
+import EventEditor from './EventEditor.vue'
+import EventCreate from './EventCreate.vue'
 import ICalSubscription from './ICalSubscription.vue'
 import { computed, onMounted, ref } from 'vue'
 import 'temporal-polyfill/global'
 import EventCalendar from './EventCalendar.vue'
 import type { CalendarEvent } from '../../../src/types'
-import { ApiError, AuthExpiredError, fetchEvent, fetchEventOccurrences } from '../lib/api'
+import { ApiError, AuthExpiredError, fetchEvent, fetchEventOccurrences, removeEvent } from '../lib/api'
 import { isMock } from '../lib/mode'
 import { listMockEvents, type EventOccurrence, type EventQueryParams } from '../lib/query-api'
 import { fromZonedInput } from '../lib/time'
@@ -51,6 +53,32 @@ const selected = ref<EventOccurrence | null>(null)
 const detail = ref<CalendarEvent | null>(null)
 const detailStatus = ref<'loading' | 'ready' | 'failed' | 'expired'>('ready')
 const status = ref<'loading' | 'ready' | 'failed' | 'invalid' | 'expired'>('loading')
+const mutationMessage = ref('')
+const removing = ref(false)
+
+async function refreshAfterSave(event: CalendarEvent): Promise<void> {
+  if (!lastQuery) return
+  await runQuery(lastQuery)
+  const occurrence = events.value.find(item => item.eventId === event.id)
+  if (status.value === 'ready' && occurrence) await select(occurrence)
+  mutationMessage.value = '日程已保存。'
+}
+
+async function deleteSelected(): Promise<void> {
+  const event = detail.value
+  if (!event || !window.confirm('删除这条日程？')) return
+  removing.value = true
+  try {
+    await removeEvent(event)
+    if (lastQuery) await runQuery(lastQuery)
+    mutationMessage.value = '日程已删除。'
+  } catch (error) {
+    mutationMessage.value = error instanceof Error ? error.message : '删除日程失败。'
+  } finally {
+    removing.value = false
+  }
+}
+
 const queryError = ref('查询日程失败，请重试。')
 let requestId = 0
 let detailRequestId = 0
@@ -160,6 +188,8 @@ onMounted(submit)
   <section aria-labelledby="event-query-heading">
     <h2 id="event-query-heading">日程查询</h2>
     <ICalSubscription v-if="!isMock()" />
+    <EventCreate v-if="!isMock()" @created="refreshAfterSave" />
+    <p v-if="mutationMessage" role="status">{{ mutationMessage }}</p>
     <div class="query-controls" aria-label="日程视图">
       <button type="button" :aria-pressed="view === 'month'" @click="changeView('month')">月视图</button>
       <button type="button" :aria-pressed="view === 'week'" @click="changeView('week')">周视图</button>
@@ -220,6 +250,15 @@ onMounted(submit)
         <p>{{ formatOccurrence(selected) }}</p>
         <p>{{ detail.description }}</p>
         <p>地点：{{ detail.location }}</p>
+        <EventEditor
+          v-if="!isMock()"
+          :key="detail.id" extended
+          :event="detail"
+          @saved="refreshAfterSave"
+          @auth-expired="mutationMessage = '登录已过期，请重新登录。'"
+          @conflict="mutationMessage = '日程已被修改，请重新打开详情后再保存。'"
+        />
+        <button v-if="!isMock()" type="button" :disabled="removing" @click="deleteSelected">删除日程</button>
       </template>
     </div>
   </section>

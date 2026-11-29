@@ -183,6 +183,12 @@ export function validatePatch(raw: unknown, base: EventRow): ValidateResult {
     merged[field] = patch[field] ?? null;
   }
 
+  const boundariesChanged = ['startAt', 'endAt', 'allDay', 'timezone'].some(
+    (field) => touched.includes(field as (typeof touched)[number]),
+  );
+  if (next.allDay && boundariesChanged && !hasAllDayBoundaries(next.startAt, next.endAt, next.timezone)) {
+    return fail('allDay_boundary_invalid', 'allDay');
+  }
   const changedFields = diffFields(baseEvent, next);
 
   // 业务字段真的没变：不写库、不写流水，直接回当前值（幂等）
@@ -197,6 +203,15 @@ export function validatePatch(raw: unknown, base: EventRow): ValidateResult {
   }
 
   return { ok: true, patch, columns, next, changedFields };
+}
+
+/** 删除请求只接受正整数版本号。 */
+export function validateDelete(raw: unknown): { ok: true; baseVersion: number } | { ok: false; error: string; field?: string } {
+  if (!isPlainObject(raw)) return { ok: false, error: 'body_must_be_object' };
+  for (const key of Object.keys(raw)) if (key !== 'baseVersion') return { ok: false, error: 'unknown_field', field: key };
+  if (!('baseVersion' in raw)) return { ok: false, error: 'baseVersion_required', field: 'baseVersion' };
+  if (!isInteger(raw.baseVersion) || raw.baseVersion < 1) return { ok: false, error: 'baseVersion_invalid', field: 'baseVersion' };
+  return { ok: true, baseVersion: raw.baseVersion };
 }
 
 /** API 值 → 列值（allDay 布尔转 0/1，其余原样）。 */
@@ -218,4 +233,11 @@ export function diffFields(before: CalendarEvent, after: CalendarEvent): string[
 
 function sameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export function hasAllDayBoundaries(start: number, end: number, timezone: string): boolean {
+  const format = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  return [start, end].every(value => value % 1000 === 0 && format.format(new Date(value)) === '00:00:00');
 }
