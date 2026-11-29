@@ -3,7 +3,7 @@
 import { ref } from 'vue'
 import type { CalendarEvent } from '../../../src/types'
 import { createEvent } from '../lib/api'
-import { fromZonedInput } from '../lib/time'
+import { fromZonedInput, isValidTimezone } from '../lib/time'
 
 const emit = defineEmits<{ created: [event: CalendarEvent] }>()
 const title = ref('')
@@ -17,6 +17,10 @@ const busy = ref(false)
 const error = ref('')
 
 async function submit(): Promise<void> {
+  if (!isValidTimezone(timezone.value)) {
+    error.value = '时区无效，请输入有效的时区名称，例如 Asia/Shanghai。'
+    return
+  }
   busy.value = true
   error.value = ''
   try {

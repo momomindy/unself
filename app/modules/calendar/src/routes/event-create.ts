@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Context } from 'hono';
-import { RRule } from 'rrule';
-import { hasAllDayBoundaries } from '../events/validate';
+import { hasAllDayBoundaries, isValidRecurrence } from '../events/validate';
 import { requireAuth, type AppEnv } from '../auth';
 import { MAX_TITLE_LENGTH, rowToEvent, type EventRow } from '../types';
 
@@ -26,8 +25,7 @@ export async function createEvent(c: Context<AppEnv>): Promise<Response> {
   try { new Intl.DateTimeFormat('en-US', { timeZone: body.timezone }); } catch { return fail('timezone'); }
   if (body.allDay && !hasAllDayBoundaries(start, end, body.timezone)) return fail('allDay');
   if (body.rrule != null) {
-    if (typeof body.rrule !== 'string' || !/^FREQ=[A-Z]+(?:;[A-Z]+=[A-Z0-9,+-]+)*$/i.test(body.rrule)) return fail('rrule');
-    try { new RRule(RRule.parseString(body.rrule)); } catch { return fail('rrule'); }
+    if (typeof body.rrule !== 'string' || !isValidRecurrence(body.rrule)) return fail('rrule');
   }
   const id = crypto.randomUUID(), now = Date.now();
   await c.env.DB.prepare(`INSERT INTO calendar_events

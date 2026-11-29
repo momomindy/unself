@@ -75,8 +75,8 @@ function isInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && Number.isFinite(value);
 }
 
-/** 校验写入规则，使用与查询展开相同的格式和解析器。 */
-function isValidRecurrence(value: string): boolean {
+/** 重复规则的写入校验与查询展开使用同一格式和解析器。 */
+export function isValidRecurrence(value: string): boolean {
   if (!/^FREQ=[A-Z]+(?:;[A-Z]+=[A-Z0-9,+-]+)*$/i.test(value)) return false;
   try {
     new RRule(RRule.parseString(value));

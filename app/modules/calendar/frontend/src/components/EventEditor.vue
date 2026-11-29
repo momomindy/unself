@@ -4,7 +4,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import type { CalendarEvent, EventStatus } from '../../../src/types'
 import { ApiError, AuthExpiredError, patchEvent, VersionConflictError, type EventPatch } from '../lib/api'
 import { describeApiError, diffEditableFields, validateDraft } from '../lib/validate'
-import { fromZonedInput, toZonedInput } from '../lib/time'
+import { fromZonedInput, isValidTimezone, toZonedInput } from '../lib/time'
 
 const props = defineProps<{ event: CalendarEvent; extended?: boolean }>()
 const emit = defineEmits<{
@@ -74,6 +74,8 @@ async function onSave(): Promise<void> {
   error.value = ''
   saved.value = false
   if (savedTimer) clearTimeout(savedTimer)
+
+  if (!isValidTimezone(timezone.value)) { error.value = '时区无效，请输入有效的时区名称，例如 Asia/Shanghai。'; return }
 
   const draft = {
     title: title.value.trim(),

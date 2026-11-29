@@ -32,6 +32,7 @@ const ERROR_LABELS: Record<string, string> = {
   endAt_must_be_integer_ms: '结束时间格式不对',
   status_invalid: '状态值无效',
   timezone_invalid: '时区格式无效',
+  rrule_invalid: '重复规则无效，请检查规则格式',
   empty_patch: '没有需要保存的改动',
   body_must_be_object: '请求格式不对',
   readonly_field: '包含不可修改的字段',

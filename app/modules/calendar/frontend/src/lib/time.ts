@@ -4,6 +4,15 @@
 
 type TimeParts = { year: string; month: string; day: string; hour: string; minute: string }
 
+export function isValidTimezone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone })
+    return true
+  } catch {
+    return false
+  }
+}
+
 const partsOf = (ms: number, timeZone: string): TimeParts => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
