@@ -14,7 +14,7 @@ import {
   type EventPatch,
 } from './lib/api'
 import { MODE_LOCKED, isMock, mode } from './lib/mode'
-import { createCalendarSession } from './lib/session'
+import { createCalendarSession, type CalendarSession } from './lib/session'
 import { useEventChanges } from './lib/use-event-changes'
 import { diffEditableFields, type EditableDraft } from './lib/validate'
 import EventQuery from './components/EventQuery.vue'
@@ -34,28 +34,28 @@ const banner = ref<{
 } | null>(null)
 
 // 会话先建、先握手：壳（或 dev-shim）下发 token 后才加载日程
-const session = createCalendarSession()
-setTokenProvider(() => session.getToken())
+let session: CalendarSession | undefined
+setTokenProvider(() => session?.getToken() ?? null)
 
 async function bootstrap(): Promise<void> {
   try {
-    // 没写环境变量时先试握手：成则真接口，壳不在则回落 mock
-    if (!isMock() || MODE_LOCKED === null) {
+    if (!isMock()) {
+      session = createCalendarSession()
       try {
-        await session.handshake(1500)
-        mode.value = 'live'
+        await session.handshake(MODE_LOCKED === null ? 1500 : undefined)
       } catch (err) {
-        if (MODE_LOCKED === 'live') throw err
+        if (MODE_LOCKED !== null) throw err
+        mode.value = 'mock'
       }
     }
     handshakeReady.value = true
     if (isMock()) await load()
   } catch (err) {
-    handshakeError.value = err instanceof Error ? err.message : String(err)
+    handshakeError.value = err instanceof Error ? err.message : '连接工作台失败，请重新打开日历。'
   }
 }
 
-onBeforeUnmount(() => session.dispose())
+onBeforeUnmount(() => session?.dispose())
 
 async function load(): Promise<void> {
   try {
@@ -151,7 +151,7 @@ function simulateRemote(): void {
     <EventQuery v-if="handshakeReady" />
     <p v-if="isMock()" class="page-note">mock 演示：保存走假接口，撞车弹对比横幅。</p>
 
-    <p v-if="handshakeError" class="msg err">{{ handshakeError }}</p>
+    <p v-if="handshakeError" class="msg err" role="alert">{{ handshakeError }}</p>
     <p v-if="!handshakeReady && !handshakeError" class="msg">正在连接平台…</p>
     <p v-if="authExpired" class="msg err">登录已过期，请重新登录。</p>
     <p v-if="loadError" class="msg err">{{ loadError }}</p>
